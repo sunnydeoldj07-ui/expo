@@ -86,6 +86,12 @@ function getSingularBrowserHistory(
   if (!action.payload || !('singular' in action.payload) || !action.payload.singular) {
     return undefined;
   }
+  if (
+    action.type === 'PUSH' &&
+    next.routes[next.index]?.key !== previous.routes[previous.index]?.key
+  ) {
+    return { type: 'push' };
+  }
   if (action.type === 'REPLACE' && next.index < previous.index) {
     // Pruning earlier visits still replaces the current browser entry.
     return { type: 'replace' };
