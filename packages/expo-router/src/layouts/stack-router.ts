@@ -303,9 +303,43 @@ export const stackRouterOverride: NonNullable<NativeStackNavigatorProps['UNSTABL
           return actionResult;
         }
         case 'REPLACE': {
-          const actionResult = original.getStateForAction(state, action, options);
+          let actionResult = original.getStateForAction(state, action, options);
           if (!isActionHandled(actionResult)) {
             return actionResult;
+          }
+
+          const zoomSourceId = getZoomTransitionIdFromAction(action);
+          if (zoomSourceId) {
+            const { affectedRouteKey } = actionResult;
+            const prepared = state.routes
+              .slice(state.index + 1)
+              .find((route) => route.key === affectedRouteKey);
+            const internalParams = getInternalExpoRouterParams(prepared?.params);
+            if (
+              prepared &&
+              internalParams[INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME] ===
+                zoomSourceId &&
+              internalParams[INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME] ===
+                prepared.key
+            ) {
+              actionResult = {
+                ...actionResult,
+                state: {
+                  ...actionResult.state,
+                  routes: actionResult.state.routes.map((route) =>
+                    route.key === prepared.key
+                      ? {
+                          ...route,
+                          params: {
+                            ...route.params,
+                            [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME]: route.key,
+                          },
+                        }
+                      : route
+                  ),
+                },
+              };
+            }
           }
 
           const { name, params } = action.payload;

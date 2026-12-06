@@ -1,4 +1,8 @@
 import {
+  INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME,
+  INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME,
+} from '../../navigationParams';
+import {
   CommonActions,
   RouterActionHandling,
   StackActions,
@@ -255,4 +259,59 @@ test('singular replace prunes before the targeted source and replaces the browse
   expect(StackRouter({}).getBrowserHistoryForAction?.(state, result.state, action)).toEqual({
     type: 'replace',
   });
+});
+
+test('replace applies new params and keeps the prepared zoom screen ID for the same source', () => {
+  const router = StackRouter({});
+  const state: StackNavigationState<{
+    index: undefined;
+    detail: {
+      tab: string;
+      [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: string;
+      [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME]: string;
+    };
+  }> = {
+    stale: false,
+    type: 'stack',
+    key: 'navigator:root',
+    routeKeySeq: 2,
+    index: 0,
+    routeNames: ['index', 'detail'],
+    routes: [
+      { key: 'index:0', name: 'index' },
+      {
+        key: 'detail:1',
+        name: 'detail',
+        isPreloaded: true,
+        params: {
+          tab: 'overview',
+          [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: 'source',
+          [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME]: 'detail:1',
+        },
+      },
+    ],
+  };
+
+  const result = expectHandled(
+    router.getStateForAction(
+      state,
+      StackActions.replace('detail', {
+        tab: 'activity',
+        [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: 'source',
+      }),
+      { routeNames: state.routeNames, routeGetIdList: {} }
+    )
+  );
+
+  expect(result.state.routes).toEqual([
+    {
+      key: 'detail:1',
+      name: 'detail',
+      params: {
+        tab: 'activity',
+        [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: 'source',
+        [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME]: 'detail:1',
+      },
+    },
+  ]);
 });
