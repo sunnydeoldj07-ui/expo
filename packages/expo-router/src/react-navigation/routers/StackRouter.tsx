@@ -59,6 +59,13 @@ export type StackActionType =
       payload: { routeNames: string[] };
     };
 
+export const INSERT_PREFETCHED_TAB_ANCHOR = 'INSERT_PREFETCHED_TAB_ANCHOR';
+
+type StackRouterAction =
+  | CommonNavigationAction
+  | StackActionType
+  | { type: typeof INSERT_PREFETCHED_TAB_ANCHOR; target: string };
+
 export type StackRouterOptions = DefaultRouterOptions;
 
 export type StackNavigationState<ParamList extends ParamListBase> = NavigationState<ParamList> & {
@@ -251,14 +258,11 @@ function stackRouterExtension({
   options: { initialRouteName },
 }: RouterExtensionContext<
   StackNavigationState<ParamListBase>,
-  CommonNavigationAction | StackActionType,
+  StackRouterAction,
   StackRouterOptions
 >) {
   const router: Omit<
-    RouterExtensionMembers<
-      StackNavigationState<ParamListBase>,
-      CommonNavigationAction | StackActionType
-    >,
+    RouterExtensionMembers<StackNavigationState<ParamListBase>, StackRouterAction>,
     'shouldActionChangeFocus'
   > = {
     normalizeState: markPreloadedRoutes,
@@ -304,6 +308,31 @@ function stackRouterExtension({
       const { activeRoutes, preloadedRoutes } = getStackRoutes(state);
 
       switch (action.type) {
+        case INSERT_PREFETCHED_TAB_ANCHOR: {
+          const details = activeRoutes[0];
+          if (
+            action.target !== state.key ||
+            !initialRouteName ||
+            !options.routeNames.includes(initialRouteName) ||
+            activeRoutes.length !== 1 ||
+            !details ||
+            details.name === initialRouteName ||
+            !options.routeNames.includes(details.name) ||
+            hasParam(details.params, INTERNAL_EXPO_ROUTER_PREVIEW_ID_PARAM_NAME)
+          ) {
+            return RouterActionHandling.Unhandled;
+          }
+
+          const anchor = preloadedRoutes.find((route) => route.name === initialRouteName) ?? {
+            name: initialRouteName,
+            key: nextKey(initialRouteName),
+          };
+          return {
+            state: reconcileStackRoutes(state, [anchor, details], preloadedRoutes),
+            affectedRouteKey: details.key,
+          };
+        }
+
         case 'ROUTE_NAMES_CHANGED': {
           const routeNames = action.payload.routeNames;
 
