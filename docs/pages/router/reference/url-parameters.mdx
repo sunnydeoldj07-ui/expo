@@ -204,7 +204,9 @@ export default function Route() {
 
 ## Updating URL parameters
 
-URL parameters can be updated using the **router.setParams** function from the imperative API. Updating a URL parameter will not push anything new to the history stack.
+Use **router.setParams** to update the current history entry. Changing a route parameter so that it changes the path remounts the page content and resets its local state. Updating only search parameters preserves the page's local state.
+
+Screen options remain in effect for the current visit. If the page set a header title or button, explicitly update the corresponding screen option for the new route parameter value.
 
 The following example uses a `<TextInput>` to update the search parameter **q**:
 

@@ -12,6 +12,7 @@ import {
 import { resolveHref } from '../link/href';
 import { getCanDismiss } from '../react-navigation/core/CanDismissContext';
 import { withWarnOnceIfCalledDuringRender } from '../react-navigation/core/isRenderingComponent';
+import { CommonActions } from '../react-navigation/routers';
 import type { Href, RoutePath, RouteInputParams } from '../types';
 import { shouldLinkExternally } from '../utils/url';
 import { navigationRef } from './navigationRef';
@@ -148,14 +149,15 @@ export function canDismiss(): boolean {
   return getCanDismiss(navigationRef.getRootState());
 }
 
-export function setParams(
-  params: Record<string, undefined | string | number | (string | number)[]> = {}
-) {
+function setParamsImpl(enqueue: (intent: RoutingIntent) => void, params: object = {}) {
   if (emitDomSetParams(params)) {
     return;
   }
   assertIsMounted();
-  return (navigationRef.current!.setParams as any)(params);
+  enqueue({
+    type: 'ACTION',
+    payload: { action: CommonActions.setParams(params), resetPageOnPathChange: true },
+  });
 }
 
 function linkToImpl(
@@ -270,7 +272,7 @@ export type ImperativeRouter = {
    */
   canDismiss: () => boolean;
   /**
-   * Updates the current route's query params.
+   * Updates the current route's URL params. Changing the path resets the page content in place.
    */
   setParams: <T extends RoutePath>(params: Partial<RouteInputParams<T>>) => void;
   /**
@@ -326,7 +328,7 @@ export function createImperativeRouter(
       setDefaultTransitionMode(mode);
       setTransitionMode(mode);
     },
-    setParams: setParams as ImperativeRouter['setParams'],
+    setParams: (params) => setParamsImpl(enqueue, params),
     linkTo: (href, options) => linkToImpl(enqueue, href, options),
   };
 }
@@ -375,6 +377,8 @@ export const dismissTo = (...args: Parameters<InternalRouter['dismissTo']>) =>
   router.dismissTo(...args);
 export const replace = (...args: Parameters<InternalRouter['replace']>) => router.replace(...args);
 export const goBack = (...args: Parameters<InternalRouter['goBack']>) => router.goBack(...args);
+export const setParams = (...args: Parameters<InternalRouter['setParams']>) =>
+  router.setParams(...args);
 export const prefetch = (...args: Parameters<InternalRouter['prefetch']>) =>
   router.prefetch(...args);
 export const linkTo = (...args: Parameters<InternalRouter['linkTo']>) => router.linkTo(...args);

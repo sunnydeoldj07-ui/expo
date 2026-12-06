@@ -85,6 +85,8 @@ export type Route<
    * Set by the router while the route is rendered ahead of use and cleared when it becomes active.
    */
   isPreloaded?: true;
+  /** @internal Changes when an Expo Router param update resets the current page. */
+  __internal__pageRevision?: number;
 }> &
   (undefined extends Params
     ? Readonly<{

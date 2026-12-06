@@ -7,6 +7,7 @@ import type { ExpoLinkingOptions } from '../getLinkingConfig';
 import { collectMissingLayouts, loadLayouts } from '../layoutAnchor';
 import { warnIfScreenParam } from '../navigationParams';
 import { deepFreeze } from '../react-navigation/core/deepFreeze';
+import { isArrayEqual } from '../react-navigation/core/isArrayEqual';
 import type {
   InitialState,
   NavigationAction,
@@ -35,6 +36,7 @@ import {
   createSeededNavigationState,
 } from './createSeededNavigationState';
 import { getNavigateAction } from './getNavigationAction';
+import { getFocusedPathSegments } from './getRouteInfoFromState';
 import { indexNavigationTree, reduceNavigationTree, resolveOrigin } from './reduceNavigationTree';
 import type { RouterRegistry } from './routerRegistry';
 import { markActionEnqueuedAndReturnId, type QueuedRoutingIntent } from './routingQueue';
@@ -312,6 +314,20 @@ function reduceOperation(
   return applyHistoryProjection(next, projected);
 }
 
+function resetFocusedPage(state: NavigationState): NavigationState {
+  const route = state.routes[state.index];
+  if (!route || route.isPreloaded) {
+    return state;
+  }
+  const updatedRoute =
+    route.state?.stale === false
+      ? { ...route, state: resetFocusedPage(route.state) }
+      : { ...route, __internal__pageRevision: (route.__internal__pageRevision ?? 0) + 1 };
+  const routes = [...state.routes];
+  routes[state.index] = updatedRoute;
+  return { ...state, routes };
+}
+
 // Browser changes are handled above because they restore tracked history and may call this
 // helper with a generated navigation intent. Excluding them prevents a recursive restore.
 function reduceTree(
@@ -427,11 +443,18 @@ function reduceTree(
       if (!reduction.handled) {
         return reportUnhandledAction(result, operation.payload.action);
       }
-      const nextState = config.routeNode
+      let nextState = config.routeNode
         ? completeNavigationState(reduction.nextState, config.routeNode)
         : reduction.nextState;
       if (nextState === state) {
         return result;
+      }
+
+      if (
+        operation.payload.resetPageOnPathChange &&
+        !isArrayEqual(getFocusedPathSegments(state), getFocusedPathSegments(nextState))
+      ) {
+        nextState = resetFocusedPage(nextState);
       }
 
       const removedRoutes = getRemovedRouteKeys(state, nextState);

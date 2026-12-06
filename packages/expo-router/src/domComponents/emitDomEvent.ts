@@ -16,9 +16,7 @@ function emitDomEvent(type: string, data: any = {}) {
   return false;
 }
 
-export function emitDomSetParams(
-  params: Record<string, undefined | string | number | (string | number)[]> = {}
-) {
+export function emitDomSetParams(params: object = {}) {
   return emitDomEvent(ROUTER_SET_PARAMS_TYPE, { params });
 }
 

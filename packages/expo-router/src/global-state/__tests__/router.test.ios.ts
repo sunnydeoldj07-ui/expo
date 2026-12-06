@@ -25,7 +25,6 @@ jest.mock('../navigationRef', () => ({
     getRootState: jest.fn(),
     current: {
       canGoBack: jest.fn(),
-      setParams: jest.fn(),
       goBack: jest.fn(),
       getRootState: jest.fn(),
       dispatch: jest.fn(),
@@ -419,10 +418,20 @@ describe('router action functions', () => {
     expect(navigationRef.current!.canGoBack).toHaveBeenCalled();
   });
 
-  it('setParams forwards when the container is mounted', () => {
+  it('setParams queues the update when the container is mounted', () => {
     setParams({ name: 'test' });
 
-    expect(navigationRef.current!.setParams).toHaveBeenCalledWith({ name: 'test' });
+    expect(mockAdd.mock.calls).toStrictEqual([
+      [
+        {
+          type: 'ACTION',
+          payload: {
+            action: { type: 'SET_PARAMS', payload: { params: { name: 'test' } } },
+            resetPageOnPathChange: true,
+          },
+        },
+      ],
+    ]);
   });
 
   it('setParams throws when the container is not mounted', () => {

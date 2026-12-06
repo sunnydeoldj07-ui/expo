@@ -407,7 +407,11 @@ export function getQualifiedRouteComponent(value: RouteNode) {
                   params={(route?.params ?? {}) as SuspenseFallbackProps['params']}
                 />
               }>
-              <RouteActivity type={value.type}>{screenContent}</RouteActivity>
+              <RouteActivity type={value.type}>
+                <React.Fragment key={route?.__internal__pageRevision}>
+                  {screenContent}
+                </React.Fragment>
+              </RouteActivity>
             </React.Suspense>
           </ZoomTransitionTargetContextProvider>
         </SuspenseFallbackContext>

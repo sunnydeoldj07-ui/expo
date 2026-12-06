@@ -27,7 +27,7 @@ export type RoutingIntent = (
     }
   | {
       type: 'ACTION';
-      payload: { action: NavigationAction; originKey?: string };
+      payload: { action: NavigationAction; originKey?: string; resetPageOnPathChange?: true };
     }
   | {
       // The browser moved on its own (back, forward, hash link); `id` is the entry id stored in
