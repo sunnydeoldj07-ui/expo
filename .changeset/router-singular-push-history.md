@@ -2,4 +2,4 @@
 'expo-router': patch
 ---
 
-Fix browser Back after a singular push moves a different screen to the top of the stack.
+Fix browser Back after a push moves an existing screen to the top of the stack.
