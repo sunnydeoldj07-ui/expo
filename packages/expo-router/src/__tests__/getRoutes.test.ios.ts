@@ -588,6 +588,34 @@ describe('entry points', () => {
 });
 
 describe('anchor', () => {
+  it('includes the first configured array group anchor in the entry points of an unconfigured group', () => {
+    const routes = getRoutes(
+      inMemoryContext({
+        '(outer)/(alpha, beta,gamma,delta)/_layout': {
+          unstable_settings: {
+            outer: { anchor: 'outer-page' },
+            gamma: { anchor: 'saved' },
+            beta: { anchor: 'guide' },
+          },
+          default: () => null,
+        },
+        '(outer)/(alpha, beta,gamma,delta)/outer-page': () => null,
+        '(outer)/(alpha, beta,gamma,delta)/saved': () => null,
+        '(outer)/(alpha, beta,gamma,delta)/guide/index': () => null,
+        '(outer)/(alpha, beta,gamma,delta)/item': () => null,
+      }),
+      { skipGenerated: true }
+    );
+
+    const delta = routes?.children.find((child) => child.route === '(outer)/(delta)');
+    expect(delta?.children.find((child) => child.route === 'item')?.entryPoints).toEqual([
+      'expo-router/build/views/Navigator.js',
+      './(outer)/(alpha, beta,gamma,delta)/_layout.js',
+      './(outer)/(alpha, beta,gamma,delta)/guide/index.js',
+      './(outer)/(alpha, beta,gamma,delta)/item.js',
+    ]);
+  });
+
   it('warns when using the deprecated initialRouteName setting', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 

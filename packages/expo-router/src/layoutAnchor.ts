@@ -1,4 +1,5 @@
 import type { LoadedRoute, RouteNode } from './Route';
+import { matchLastGroupName } from './matchers';
 
 // The caches are keyed by `RouteNode`, so they reset when Fast Refresh builds a new route tree.
 // Only read anchors are cached, so a layout that is still loading can be read again later.
@@ -125,7 +126,14 @@ function readAnchor(node: RouteNode, settings: Record<string, any> | undefined) 
   const groupName = node.groupName;
   const layoutAnchor = readLayoutAnchorSetting(settings);
   const groupAnchor = groupName ? readLayoutAnchorSetting(settings?.[groupName]) : undefined;
-  const anchor = groupAnchor ?? layoutAnchor;
+  let anchor = groupAnchor ?? layoutAnchor;
+  let anchorGroup = groupAnchor ? groupName : undefined;
+  if (anchor == null && settings && groupName) {
+    anchorGroup = findFallbackAnchorGroup(node.contextKey, settings);
+    if (anchorGroup) {
+      anchor = readLayoutAnchorSetting(settings[anchorGroup]);
+    }
+  }
   if (!anchor) {
     return undefined;
   }
@@ -134,7 +142,7 @@ function readAnchor(node: RouteNode, settings: Record<string, any> | undefined) 
     node.children.find((child) => child.route === `${anchor}/index`);
   if (!route) {
     throw new Error(
-      `The initial route name "${anchor}"${groupAnchor ? ` for group "${groupName}"` : ''} was not found in the layout at "${node.contextKey}". ` +
+      `The initial route name "${anchor}"${anchorGroup ? ` for group "${anchorGroup}"` : ''} was not found in the layout at "${node.contextKey}". ` +
         `Available routes are: ${node.children.map(({ route }) => `"${route}"`).join(', ')}. ` +
         'Set `unstable_settings.anchor` to the name of a route in this layout.'
     );
@@ -142,12 +150,36 @@ function readAnchor(node: RouteNode, settings: Record<string, any> | undefined) 
   return route.route;
 }
 
-function readLayoutAnchorSetting(settings: Record<string, any> | undefined): string | undefined {
+function findFallbackAnchorGroup(contextKey: string, settings: Record<string, any>) {
+  const group = matchLastGroupName(contextKey);
+  if (!group?.includes(',')) {
+    return undefined;
+  }
+
+  const members = new Set(group.split(',').map((member) => member.trim()));
+  let firstConfigured: string | undefined;
+  for (const member of members) {
+    if (member && readLayoutAnchorSetting(settings[member], false)) {
+      if (firstConfigured !== undefined) {
+        return firstConfigured;
+      }
+      firstConfigured = member;
+    }
+  }
+  return undefined;
+}
+
+function readLayoutAnchorSetting(
+  settings: Record<string, any> | undefined,
+  warnOnLegacy = true
+): string | undefined {
   if (!settings) {
     return undefined;
   }
   try {
-    warnIfInitialRouteNameIsUsed(settings);
+    if (warnOnLegacy) {
+      warnIfInitialRouteNameIsUsed(settings);
+    }
     return settings.anchor ?? settings.initialRouteName;
   } catch (error) {
     if (error instanceof Error && !error.message.match(/You cannot dot into a client module/)) {
