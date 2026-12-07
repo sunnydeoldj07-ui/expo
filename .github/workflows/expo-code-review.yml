@@ -246,7 +246,7 @@ jobs:
         if: steps.scope.outputs.skip_review == 'false' && steps.cap.outputs.skip == 'false'
         env:
           # (Comma-separated set for a multi-credential auth.providers config.)
-          ECR_EXPECTED_TOKEN_ENV: ${{ vars.ECR_EXPECTED_TOKEN_ENV || 'CLAUDE_CODE_REVIEW_EXPO_OSS_API_TOKEN' }}
+          ECR_EXPECTED_TOKEN_ENV: ${{ vars.ECR_EXPECTED_TOKEN_ENV || 'CLAUDE_CODE_REVIEW_EXPO_OSS_API_TOKEN,XAI_OAUTH_ACCESS_TOKEN' }}
         run: ./scripts/expo-code-review ecr verify-config
 
       # ecr ci inherits CLAUDE_CODE_REVIEW_EXPO_OSS_API_TOKEN from GITHUB_ENV —
@@ -346,9 +346,11 @@ jobs:
           # honor (root config.jsonc, or routing.jsonc defaults.auth) differs from
           # this — it catches what the guard step above can't. Keep it in sync
           # with the guard.
-          ECR_EXPECTED_TOKEN_ENV: ${{ vars.ECR_EXPECTED_TOKEN_ENV || 'CLAUDE_CODE_REVIEW_EXPO_OSS_API_TOKEN' }}
+          ECR_EXPECTED_TOKEN_ENV: ${{ vars.ECR_EXPECTED_TOKEN_ENV || 'CLAUDE_CODE_REVIEW_EXPO_OSS_API_TOKEN,XAI_OAUTH_ACCESS_TOKEN' }}
           # Model credential is inherited from Prepare model env (same env name
           # as auth.tokenEnv).
+          # The xAI credential of the grok-deep reviewer in the autonomous scope.
+          XAI_OAUTH_ACCESS_TOKEN: ${{ secrets.XAI_OAUTH_ACCESS_TOKEN }}
           # Search-only credential used for fixed, site-scoped documentation discovery.
           # Not passed for a PR from a fork, which reviews with the keyless documentation
           # providers only.
