@@ -5,6 +5,7 @@ import { StyleSheet } from 'react-native';
 
 import { useIsPreview } from '../link/preview/PreviewRouteContext';
 import { NavigatorTypeContext } from '../react-navigation/core';
+import { setScreenOptions } from '../react-navigation/core/setScreenOptions';
 import { useNavigation, useRoute } from '../react-navigation/native';
 import { useFocusEffect } from '../useFocusEffect';
 import { filterAllowedChildrenElements, isChildOfType } from '../utils/children';
@@ -80,7 +81,7 @@ function NativeTabTriggerImpl(props: NativeTabTriggerProps) {
           );
         }
         const options = convertTabPropsToOptions(props, true);
-        navigation.setOptions(options);
+        setScreenOptions(navigation, options);
       }
     }, [props, isInPreview, navigatorType])
   );

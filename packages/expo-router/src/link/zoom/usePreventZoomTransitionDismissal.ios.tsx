@@ -4,6 +4,7 @@ import { use } from 'react';
 
 import { DescriptorsContext } from '../../fork/native-stack/descriptors-context';
 import { INTERNAL_EXPO_ROUTER_GESTURE_ENABLED_OPTION_NAME } from '../../navigationParams';
+import { setScreenOptions } from '../../react-navigation/core/setScreenOptions';
 import { useRoute } from '../../react-navigation/native';
 import { useIsFocused } from '../../useIsFocused';
 import { useNavigation } from '../../useNavigation';
@@ -69,7 +70,7 @@ export function usePreventZoomTransitionDismissal(
       // Disable React Navigation's gesture handler when we have custom bounds to prevent conflicts.
       // The native zoom transition's interactiveDismissShouldBegin callback handles dismissal instead.
       // We use the internal option to preserve the user's gestureEnabled setting.
-      navigation.setOptions({
+      setScreenOptions(navigation, {
         [INTERNAL_EXPO_ROUTER_GESTURE_ENABLED_OPTION_NAME]: computedRect ? false : undefined,
       });
     }

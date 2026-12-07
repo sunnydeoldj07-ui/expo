@@ -2,6 +2,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { isValidElement } from 'react';
 
+import { setScreenOptions } from '../react-navigation/core/setScreenOptions';
 import { useNavigation } from '../useNavigation';
 import { useSafeLayoutEffect } from './useSafeLayoutEffect';
 
@@ -30,7 +31,7 @@ export function Screen<TOptions extends object = object>({ name, options }: Scre
     if (options && Object.keys(options).length) {
       // React Navigation will infinitely loop in some cases if an empty object is passed to setOptions.
       // https://github.com/expo/router/issues/452
-      navigation.setOptions(options);
+      setScreenOptions(navigation, options);
     }
   }, [navigation, options]);
 

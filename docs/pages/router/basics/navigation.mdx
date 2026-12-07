@@ -272,7 +272,7 @@ Calls to `useRouter().prefetch()` from a preloaded screen are ignored until the 
 When a screen is preloaded in a stack navigator, it will have a few more limitations:
 
 - It cannot use the imperative `router` API.
-- It cannot update options with `useNavigation().setOptions()`
+- Expo Router ignores `navigation.setOptions()` calls on navigation objects obtained by the preloaded screen or its descendants, including parent navigation objects. To update options when the screen opens, call `setOptions()` in an effect that depends on the navigation object.
 - It cannot listen to events from the navigator (for example focus, tabPress, and so on).
 
 The navigation object will be updated once you navigate to the screen. So if you have an event listener in a useEffect hook, and have a dependency on navigation, it will add any listeners when the screen is navigated to:

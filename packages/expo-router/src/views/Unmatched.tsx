@@ -7,6 +7,7 @@ import { StyleSheet, Text, View, Platform, Image } from 'react-native';
 
 import { usePathname, useRouter } from '../hooks';
 import { Link } from '../link/Link';
+import { setScreenOptions } from '../react-navigation/core/setScreenOptions';
 import type { Href } from '../types';
 import { useNavigation } from '../useNavigation';
 import { Pressable } from '../views/Pressable';
@@ -42,7 +43,7 @@ function UnmatchedInner() {
 
   /** This route may be prefetched if a <Link prefetch href="/<unmatched>" /> is used */
   useSafeLayoutEffect(() => {
-    navigation.setOptions({
+    setScreenOptions(navigation, {
       title: 'Not Found',
     });
   }, [navigation]);

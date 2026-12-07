@@ -8,7 +8,9 @@ import {
   type ParamListBase,
   type Router,
 } from '../routers';
+import { PreloadedNavigatorTypesContext } from './PreloadedNavigatorTypesContext';
 import { withWarnOnceIfCalledDuringRender } from './isRenderingComponent';
+import { screenOptionsWriters } from './setScreenOptions';
 import type { NavigationHelpers, NavigationProp } from './types';
 import type { NavigationEventEmitter } from './useEventEmitter';
 
@@ -40,13 +42,38 @@ type NavigationCache<
   EventMap extends Record<string, any>,
 > = Record<string, NavigationItem<State, ScreenOptions, EventMap>>;
 
+type ParentNavigation = Pick<NavigationHelpers<ParamListBase>, 'getParent'>;
+const guardedParents = new WeakMap<ParentNavigation, ParentNavigation>();
+
+function guardParentOptions(
+  navigation: ParentNavigation | undefined
+): ParentNavigation | undefined {
+  if (!navigation) {
+    return undefined;
+  }
+
+  const cached = guardedParents.get(navigation);
+  if (cached) {
+    return cached;
+  }
+
+  const guarded = {
+    ...navigation,
+    setOptions: () => {},
+    // getParent's generic describes the navigator's runtime type, which this wrapper preserves.
+    getParent: <T,>(id?: string) => guardParentOptions(navigation.getParent(id)) as T,
+  };
+  guardedParents.set(navigation, guarded);
+  guardedParents.set(guarded, guarded);
+  return guarded;
+}
+
 /**
  * Hook to cache navigation objects for each screen in the navigator.
  * It's important to cache them to make sure navigation objects don't change between renders.
  * This lets us apply optimizations like `React.memo` to minimize re-rendering screens.
- * Exception: a route's navigation object changes identity once when the route is promoted from
- * preloaded to active.
- * TODO(@ubax): consider resolving `isPreloaded` at call time to keep one object per route.
+ * A screen gets a new navigation object when it is promoted from preloaded to active
+ * or when it leaves a preloaded stack subtree. Captured handles keep their restrictions.
  */
 export function useNavigationCache<
   State extends NavigationState,
@@ -61,13 +88,14 @@ export function useNavigationCache<
   router,
   emitter,
 }: Options<State, ScreenOptions, EventMap>) {
+  const hasPreloadedStackAncestor = React.use(PreloadedNavigatorTypesContext).includes('stack');
+
   // Cache object which holds navigation objects for each screen
-  // We use `React.useMemo` instead of `React.useRef` coz we want to invalidate it when deps change
-  // In reality, these deps will rarely change, if ever
+  // Invalidate the cache when navigation dependencies or the ancestor's preload status change.
   const cache = React.useMemo(
     () => ({ current: {} as NavigationCache<State, ScreenOptions, EventMap> }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [navigation, setOptions, emitter]
+    [navigation, setOptions, emitter, hasPreloadedStackAncestor]
   );
 
   // Keep name-keyed placeholders stable after their real route keys are created.
@@ -78,6 +106,14 @@ export function useNavigationCache<
   );
 
   const createNavigation = (route: { key: string; name: string }, isPreloaded: boolean) => {
+    const ignoreSetOptions = hasPreloadedStackAncestor || (isPreloaded && router.type === 'stack');
+    const writeOptions = (options: object) => {
+      setOptions((o) => ({
+        ...o,
+        [route.key]: { ...o[route.key]!, ...options },
+      }));
+    };
+
     const dispatchSync = (action: NavigationAction) => {
       if (isPreloaded) {
         if (process.env.NODE_ENV !== 'production') {
@@ -135,14 +171,10 @@ export function useNavigationCache<
           return navigationItem;
         }
 
-        return rest.getParent(id);
+        const parent = rest.getParent(id);
+        return ignoreSetOptions ? guardParentOptions(parent) : parent;
       },
-      setOptions: (options: object) => {
-        setOptions((o) => ({
-          ...o,
-          [route.key]: { ...o[route.key]!, ...options },
-        }));
-      },
+      setOptions: ignoreSetOptions ? () => {} : writeOptions,
       isFocused: withWarnOnceIfCalledDuringRender(() => {
         const state = rest.getState();
 
@@ -156,6 +188,10 @@ export function useNavigationCache<
       }, 'navigation.isFocused() was called during render, which can return a stale value. Use the useIsFocused() hook to read focus during render, or call navigation.isFocused() in an effect or event handler.'),
     };
 
+    if (ignoreSetOptions) {
+      guardedParents.set(navigationItem, navigationItem);
+    }
+    screenOptionsWriters.set(navigationItem, writeOptions);
     return navigationItem;
   };
 
