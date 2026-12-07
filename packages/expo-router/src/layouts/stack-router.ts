@@ -90,6 +90,8 @@ function getSingularBrowserHistory(
     action.type === 'PUSH' &&
     next.routes[next.index]?.key !== previous.routes[previous.index]?.key
   ) {
+    // Keep the previous visit available to browser Back, which restores its saved stack
+    // and can bring back routes the push pruned.
     return { type: 'push' };
   }
   if (action.type === 'REPLACE' && next.index < previous.index) {

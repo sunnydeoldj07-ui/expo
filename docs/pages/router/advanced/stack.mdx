@@ -343,6 +343,10 @@ export default function Layout() {
 }
 ```
 
+### Singular pushes on web
+
+After a push with `dangerouslySingular`, the browser's Back button restores the stack saved with the previous browser history entry. This can bring back screens the push removed. `router.back()` uses the current stack.
+
 ## Removing stack screens
 
 There are different actions you can use to dismiss and remove one or many routes from a stack.

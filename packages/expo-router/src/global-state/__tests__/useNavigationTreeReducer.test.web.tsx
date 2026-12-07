@@ -9,12 +9,19 @@ import {
   StackRouter,
   TabRouter,
 } from '../../react-navigation/routers';
+import { createImperativeRouter } from '../router';
 import type { RouterRegistry, RouterRegistryEntry } from '../routerRegistry';
 import { useNavigationTreeReducer } from '../useNavigationTreeReducer';
 import { entry } from './__fixtures__/routerEntry';
 
 jest.mock('../getPathForState', () => ({
-  getPathForState: (state: NavigationState) => `/${state.routes[state.index]!.name}`,
+  getPathForState: (state: NavigationState) => {
+    const route = state.routes[state.index]!;
+    if (route.name === 'users/[id]' && route.params && 'id' in route.params) {
+      return `/users/${route.params.id}`;
+    }
+    return route.path ?? `/${route.name}`;
+  },
 }));
 
 const initialState: NavigationState = {
@@ -175,6 +182,231 @@ test('emits one push per action in a batch', async () => {
     expect.objectContaining({ op: 'push', path: '/second' }),
     expect.objectContaining({ op: 'push', path: '/third' }),
   ]);
+});
+
+// See "Singular pushes on web" in docs/pages/router/advanced/stack.mdx.
+describe('known limitation of Back after a singular push on web', () => {
+  test('browser Back restores the earlier position of a route moved by a singular push', async () => {
+    const state = {
+      ...initialState,
+      routeNames: ['index', 'users/[id]'],
+      routes: [{ key: 'index', name: 'index', path: '/' }],
+    };
+    const stackRegistry: RouterRegistry = new Map([
+      ['root', entry(ExpoStackRouter({}), state.routeNames)],
+    ]);
+    const result = await renderHook(() =>
+      useNavigationTreeReducer({ initialState: state, registry: stackRegistry })
+    );
+
+    await act(() => {
+      result.result.current.handleAction({
+        type: 'PUSH',
+        payload: { name: 'users/[id]', params: { id: '42' } },
+      });
+      result.result.current.handleAction({
+        type: 'PUSH',
+        payload: { name: 'users/[id]', params: { id: '7' } },
+      });
+    });
+    const [, user42Entry, user7Entry] = browserEvents(result)!.filter((event) => event.op !== 'go');
+    const user42Key = result.result.current.state.routes[1]!.key;
+
+    await act(() =>
+      result.result.current.handleAction({
+        type: 'PUSH',
+        payload: { name: 'users/[id]', params: { id: '42' }, singular: true },
+      })
+    );
+    expect(browserEvents(result)?.at(-1)).toMatchObject({ op: 'push', path: '/users/42' });
+    expect(result.result.current.state).toMatchObject({
+      index: 2,
+      routes: [
+        { name: 'index' },
+        { params: { id: '7' } },
+        { key: user42Key, params: { id: '42' } },
+      ],
+    });
+
+    await act(() =>
+      result.result.current.processIntent({
+        type: 'BROWSER_HISTORY_CHANGED',
+        actionId: 0,
+        payload: { id: user7Entry!.entryId, path: '/users/7' },
+      })
+    );
+    expect(result.result.current.state).toMatchObject({
+      index: 2,
+      routes: [
+        { name: 'index' },
+        { key: user42Key, params: { id: '42' } },
+        { params: { id: '7' } },
+      ],
+    });
+
+    await act(() =>
+      result.result.current.processIntent({
+        type: 'BROWSER_HISTORY_CHANGED',
+        actionId: 0,
+        payload: { id: user42Entry!.entryId, path: '/users/42' },
+      })
+    );
+    expect(result.result.current.state).toMatchObject({
+      index: 1,
+      routes: [{ name: 'index' }, { key: user42Key, params: { id: '42' } }],
+    });
+  });
+
+  test('router.back() follows the reordered stack and skips the earlier browser entry', async () => {
+    const state = {
+      ...initialState,
+      routeNames: ['index', 'users/[id]'],
+      routes: [{ key: 'index', name: 'index', path: '/' }],
+    };
+    const stackRegistry: RouterRegistry = new Map([
+      ['root', entry(ExpoStackRouter({}), state.routeNames)],
+    ]);
+    const result = await renderHook(() =>
+      useNavigationTreeReducer({ initialState: state, registry: stackRegistry })
+    );
+    const router = createImperativeRouter(
+      (intent) => result.result.current.processIntent({ ...intent, actionId: 0 }),
+      jest.fn()
+    );
+
+    await act(() => {
+      result.result.current.handleAction({
+        type: 'PUSH',
+        payload: { name: 'users/[id]', params: { id: '42' } },
+      });
+      result.result.current.handleAction({
+        type: 'PUSH',
+        payload: { name: 'users/[id]', params: { id: '7' } },
+      });
+      result.result.current.handleAction({
+        type: 'PUSH',
+        payload: { name: 'users/[id]', params: { id: '42' }, singular: true },
+      });
+    });
+
+    await act(() => router.back());
+    expect(result.result.current.state).toMatchObject({
+      index: 1,
+      routes: [{ name: 'index' }, { params: { id: '7' } }],
+    });
+    expect(browserEvents(result)?.slice(-2)).toEqual([
+      expect.objectContaining({ op: 'go', delta: -1 }),
+      expect.objectContaining({ op: 'replace', path: '/users/7' }),
+    ]);
+
+    await act(() => router.back());
+    expect(result.result.current.state).toMatchObject({ index: 0, routes: [{ name: 'index' }] });
+    expect(browserEvents(result)?.slice(-2)).toEqual([
+      expect.objectContaining({ op: 'go', delta: -2 }),
+      expect.objectContaining({ op: 'replace', path: '/' }),
+    ]);
+  });
+
+  test('browser Back restores duplicate routes pruned by a singular push', async () => {
+    const state = {
+      ...initialState,
+      routeNames: ['detail', 'index'],
+      routes: [{ key: 'original-detail', name: 'detail' }],
+    };
+    const stackRegistry: RouterRegistry = new Map([
+      ['root', entry(ExpoStackRouter({}), state.routeNames)],
+    ]);
+    const result = await renderHook(() =>
+      useNavigationTreeReducer({ initialState: state, registry: stackRegistry })
+    );
+
+    await act(() => {
+      result.result.current.handleAction({ type: 'PUSH', payload: { name: 'detail' } });
+      result.result.current.handleAction({ type: 'PUSH', payload: { name: 'index' } });
+    });
+    const [, detailEntry, indexEntry] = browserEvents(result)!.filter((event) => event.op !== 'go');
+
+    await act(() =>
+      result.result.current.handleAction({
+        type: 'PUSH',
+        payload: { name: 'detail', singular: true },
+      })
+    );
+    expect(browserEvents(result)?.at(-1)).toMatchObject({ op: 'push', path: '/detail' });
+    expect(result.result.current.state).toMatchObject({
+      index: 1,
+      routes: [{ name: 'index' }, { name: 'detail' }],
+    });
+
+    await act(() =>
+      result.result.current.processIntent({
+        type: 'BROWSER_HISTORY_CHANGED',
+        actionId: 0,
+        payload: { id: indexEntry!.entryId, path: '/index' },
+      })
+    );
+    expect(result.result.current.state).toMatchObject({
+      index: 2,
+      routes: [{ key: 'original-detail' }, { name: 'detail' }, { name: 'index' }],
+    });
+
+    await act(() =>
+      result.result.current.processIntent({
+        type: 'BROWSER_HISTORY_CHANGED',
+        actionId: 0,
+        payload: { id: detailEntry!.entryId, path: '/detail' },
+      })
+    );
+    expect(result.result.current.state).toMatchObject({
+      index: 1,
+      routes: [{ key: 'original-detail' }, { name: 'detail' }],
+    });
+  });
+
+  test('router.back() reaches the bottom of the stack pruned by a singular push', async () => {
+    const state = {
+      ...initialState,
+      routeNames: ['detail', 'index'],
+      routes: [{ key: 'original-detail', name: 'detail' }],
+    };
+    const stackRegistry: RouterRegistry = new Map([
+      ['root', entry(ExpoStackRouter({}), state.routeNames)],
+    ]);
+    const result = await renderHook(() =>
+      useNavigationTreeReducer({ initialState: state, registry: stackRegistry })
+    );
+    const router = createImperativeRouter(
+      (intent) => result.result.current.processIntent({ ...intent, actionId: 0 }),
+      jest.fn()
+    );
+
+    await act(() => {
+      result.result.current.handleAction({ type: 'PUSH', payload: { name: 'detail' } });
+      result.result.current.handleAction({ type: 'PUSH', payload: { name: 'index' } });
+    });
+    const indexEntry = browserEvents(result)!
+      .filter((event) => event.op !== 'go')
+      .at(-1)!;
+
+    await act(() => {
+      result.result.current.handleAction({
+        type: 'PUSH',
+        payload: { name: 'detail', singular: true },
+      });
+    });
+
+    await act(() => router.back());
+    expect(result.result.current.state).toMatchObject({ index: 0, routes: [{ name: 'index' }] });
+    expect(browserEvents(result)?.slice(-2)).toEqual([
+      expect.objectContaining({ op: 'go', delta: -1 }),
+      expect.objectContaining({ op: 'replace', entryId: indexEntry.entryId, path: '/index' }),
+    ]);
+
+    const eventCount = browserEvents(result)!.length;
+    await act(() => router.back());
+    expect(result.result.current.state).toMatchObject({ index: 0, routes: [{ name: 'index' }] });
+    expect(browserEvents(result)).toHaveLength(eventCount);
+  });
 });
 
 test('restores a tracked entry on a browser change without browser commands', async () => {
