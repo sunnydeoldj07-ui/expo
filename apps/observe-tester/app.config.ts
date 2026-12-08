@@ -8,15 +8,12 @@ const {
   OBSERVE_CONSENT,
   OBSERVE_UPDATES_ENABLED,
   OBSERVE_APP_VERSION,
-  OBSERVE_E2E_HOSTED,
-  OBSERVE_E2E_PROJECT_ID,
+  OBSERVE_E2E_PROJECT_ID: projectId,
   OBSERVE_E2E_NAVIGATION,
   OBSERVE_E2E_UPDATE_CHANNEL,
 } = process.env;
 
 const config = ({ config }: ConfigContext): ExpoConfig => {
-  const hosted = OBSERVE_E2E_HOSTED === '1';
-  const projectId = hosted ? config.extra?.eas?.projectId : OBSERVE_E2E_PROJECT_ID;
   return {
     ...config,
     name: 'Observe',
@@ -42,7 +39,7 @@ const config = ({ config }: ConfigContext): ExpoConfig => {
       : [...(config.plugins ?? []), ['expo-observe', { consent: OBSERVE_CONSENT || undefined }]],
     extra: {
       ...config.extra,
-      ...(projectId && { observeE2E: hosted ? 'router' : (OBSERVE_E2E_NAVIGATION ?? 'router') }),
+      ...(projectId && { observeE2E: OBSERVE_E2E_NAVIGATION ?? 'router' }),
       eas: {
         ...config.extra?.eas,
         ...(projectId && { projectId }),
