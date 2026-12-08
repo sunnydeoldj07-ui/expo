@@ -1,5 +1,12 @@
 # Changelog
 
+## 58.1.1
+
+### Patch Changes
+
+- Updated dependencies. ([#53256](https://github.com/expo/expo/pull/53256))
+  - expo-app-metrics@58.1.1
+
 ## 58.1.0
 
 ### Minor Changes

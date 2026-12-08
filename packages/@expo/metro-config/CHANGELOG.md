@@ -1,5 +1,12 @@
 # Changelog
 
+## 58.0.26
+
+### Patch Changes
+
+- Override and default-disable Terser's `compress.arrows` when minifying Hermes bundles to prevent Hermes workarounds from being transformed away. ([#55046](https://github.com/expo/expo/pull/55046) by [@kitten](https://github.com/kitten))
+- Use project-relative paths for `use dom` component references in development, production, and transform metadata to avoid Metro cache pollution and corruption. ([#55141](https://github.com/expo/expo/pull/55141) by [@kitten](https://github.com/kitten))
+
 ## 58.0.25
 
 ### Patch Changes
